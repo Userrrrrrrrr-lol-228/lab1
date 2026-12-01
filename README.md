@@ -18,10 +18,14 @@ REST-сервис учёта лабораторных анализов (Spring B
 анализ `NEW → IN_PROGRESS → DONE | FAILED`, или `CANCELLED`.
 
 ## Запуск
+
+Положи локальное хранилище `server.p12` с записью `server` в `src/main/resources/`.
+После копирования `.env.example` укажи в `.env` пароль этого хранилища в `TLS_PASSWORD`.
+
 ```bash
 cp .env.example .env        # поменяй пароли
 docker compose up -d        # Postgres + таблицы + тестовые данные + пользователь app_user
-./mvnw spring-boot:run      # приложение на :8080
+./mvnw spring-boot:run      # приложение на https://localhost:8443
 ```
 Приложение подключается к БД под `app_user`, у которого есть только SELECT/INSERT/UPDATE/DELETE.
 Чтобы пересоздать БД с нуля: `docker compose down -v` (обязательно после обновления до задания 5 — добавлена таблица `user_sessions`).
