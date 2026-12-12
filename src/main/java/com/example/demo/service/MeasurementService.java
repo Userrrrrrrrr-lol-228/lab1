@@ -1,6 +1,7 @@
 package com.example.demo.service;
 
 import com.example.demo.model.Measurement;
+import com.example.demo.repository.AnalysisRepository;
 import com.example.demo.repository.MeasurementRepository;
 import org.springframework.stereotype.Service;
 
@@ -9,19 +10,62 @@ import java.time.LocalDateTime;
 @Service
 public class MeasurementService extends BaseService<Measurement> {
 
-    public MeasurementService(MeasurementRepository repository) {
+    private final AnalysisRepository analysisRepository;
+    private final AnalysisService analysisService;
+
+    public MeasurementService(MeasurementRepository repository,
+                              AnalysisRepository analysisRepository,
+                              AnalysisService analysisService) {
         super(repository);
+        this.analysisRepository = analysisRepository;
+        this.analysisService = analysisService;
     }
 
-    @Override
-    protected void beforeCreate(Measurement m) {
-        m.time = LocalDateTime.now();
+    public Measurement create(Measurement data) {
+        synchronized (DATA_LOCK) {
+            checkReference(analysisRepository, data.analysisId, "analysisId");
+            data.id = null;
+            data.time = LocalDateTime.now();
+            if (data.confirmed == null) {
+                data.confirmed = false;
+            }
+            Measurement saved = repository.save(data);
+            analysisService.recalculateAverage(saved.analysisId);
+            return saved;
+        }
     }
 
-    @Override
-    protected void patch(Measurement target, Measurement data) {
-        if (data.analysisId != null) target.analysisId = data.analysisId;
-        if (data.value != null) target.value = data.value;
-        if (data.confirmed != null) target.confirmed = data.confirmed;
+    public Measurement update(Long id, Measurement data) {
+        synchronized (DATA_LOCK) {
+            Measurement current = getById(id);
+            if (data.analysisId == null) {
+                data.analysisId = current.analysisId;
+            }
+            checkReference(analysisRepository, data.analysisId, "analysisId");
+
+            data.id = id;
+            data.time = current.time;
+            if (data.value == null) {
+                data.value = current.value;
+            }
+            if (data.confirmed == null) {
+                data.confirmed = current.confirmed;
+            }
+
+            Measurement saved = repository.save(data);
+            if (!saved.analysisId.equals(current.analysisId)) {
+                analysisService.recalculateAverage(current.analysisId);
+            }
+            analysisService.recalculateAverage(saved.analysisId);
+            return saved;
+        }
+    }
+
+    public void delete(Long id) {
+        synchronized (DATA_LOCK) {
+            Measurement measurement = getById(id);
+            repository.deleteById(id);
+            analysisService.recalculateAverage(measurement.analysisId);
+        }
     }
 }

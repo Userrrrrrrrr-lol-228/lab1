@@ -20,21 +20,43 @@ public class AnalysisMethodService extends BaseService<AnalysisMethod> {
         this.analysisService = analysisService;
     }
 
-    @Override
-    protected void patch(AnalysisMethod target, AnalysisMethod data) {
-        if (data.name != null) target.name = data.name;
-        if (data.allowedMaterial != null) target.allowedMaterial = data.allowedMaterial;
-        if (data.minValue != null) target.minValue = data.minValue;
-        if (data.maxValue != null) target.maxValue = data.maxValue;
-        if (data.maxSpread != null) target.maxSpread = data.maxSpread;
+    public AnalysisMethod create(AnalysisMethod data) {
+        synchronized (DATA_LOCK) {
+            data.id = null;
+            return repository.save(data);
+        }
     }
 
-    @Override
-    protected void beforeDelete(Long id) {
-        for (Analysis a : analysisRepository.findAll()) {
-            if (id.equals(a.methodId)) {
-                analysisService.delete(a.id);
+    public AnalysisMethod update(Long id, AnalysisMethod data) {
+        synchronized (DATA_LOCK) {
+            AnalysisMethod current = getById(id);
+            data.id = id;
+            if (data.name == null) {
+                data.name = current.name;
             }
+            if (data.allowedMaterial == null) {
+                data.allowedMaterial = current.allowedMaterial;
+            }
+            if (data.minValue == null) {
+                data.minValue = current.minValue;
+            }
+            if (data.maxValue == null) {
+                data.maxValue = current.maxValue;
+            }
+            if (data.maxSpread == null) {
+                data.maxSpread = current.maxSpread;
+            }
+            return repository.save(data);
+        }
+    }
+
+    public void delete(Long id) {
+        synchronized (DATA_LOCK) {
+            getById(id);
+            for (Analysis analysis : analysisRepository.findByMethodId(id)) {
+                analysisService.delete(analysis.id);
+            }
+            repository.deleteById(id);
         }
     }
 }

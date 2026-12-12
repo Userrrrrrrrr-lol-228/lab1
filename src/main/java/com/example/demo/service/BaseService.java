@@ -2,54 +2,39 @@ package com.example.demo.service;
 
 import com.example.demo.model.BaseEntity;
 import com.example.demo.repository.InMemoryRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 public abstract class BaseService<T extends BaseEntity> {
 
+    // Все сервисы используют одну блокировку для операций со связанными записями.
+    protected static final Object DATA_LOCK = new Object();
     protected final InMemoryRepository<T> repository;
 
     protected BaseService(InMemoryRepository<T> repository) {
         this.repository = repository;
     }
 
-    protected void beforeCreate(T item) {
-    }
-
-    protected void beforeDelete(Long id) {
-    }
-
-    protected abstract void patch(T target, T data);
-
     public List<T> getAll() {
-        return repository.findAll();
+        synchronized (DATA_LOCK) {
+            return repository.findAll();
+        }
     }
 
     public T getById(Long id) {
-        T item = repository.findById(id);
-        if (item == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        synchronized (DATA_LOCK) {
+            T item = repository.findById(id);
+            if (item == null) {
+                throw new NoSuchElementException("Запись с id " + id + " не найдена");
+            }
+            return item;
         }
-        return item;
     }
 
-    public T create(T item) {
-        item.id = null;
-        beforeCreate(item);
-        return repository.save(item);
-    }
-
-    public T update(Long id, T data) {
-        T item = getById(id);
-        patch(item, data);
-        return repository.save(item);
-    }
-
-    public void delete(Long id) {
-        getById(id);
-        beforeDelete(id);
-        repository.deleteById(id);
+    protected void checkReference(InMemoryRepository<?> relatedRepository, Long id, String field) {
+        if (id == null || relatedRepository.findById(id) == null) {
+            throw new IllegalArgumentException("Поле " + field + " должно ссылаться на существующую запись");
+        }
     }
 }
