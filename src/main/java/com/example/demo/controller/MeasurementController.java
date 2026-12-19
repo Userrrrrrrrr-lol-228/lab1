@@ -46,6 +46,11 @@ public class MeasurementController {
         return service.update(id, data);
     }
 
+    @PostMapping("/{id}/confirm")
+    public Measurement confirm(@PathVariable Long id) {
+        return service.confirm(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

@@ -1,0 +1,9 @@
+#!/bin/sh
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+    --set app_password="$DB_PASSWORD" --set database="$POSTGRES_DB" <<'SQL'
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+REVOKE CONNECT, TEMPORARY ON DATABASE :"database" FROM PUBLIC;
+CREATE ROLE lab_app LOGIN PASSWORD :'app_password';
+GRANT CONNECT ON DATABASE :"database" TO lab_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lab_app;
+SQL

@@ -1,7 +1,7 @@
 package com.example.demo.service;
 
+import com.example.demo.model.Analysis;
 import com.example.demo.model.Measurement;
-import com.example.demo.repository.AnalysisRepository;
 import com.example.demo.repository.MeasurementRepository;
 import org.springframework.stereotype.Service;
 
@@ -10,62 +10,55 @@ import java.time.LocalDateTime;
 @Service
 public class MeasurementService extends BaseService<Measurement> {
 
-    private final AnalysisRepository analysisRepository;
     private final AnalysisService analysisService;
 
-    public MeasurementService(MeasurementRepository repository,
-                              AnalysisRepository analysisRepository,
-                              AnalysisService analysisService) {
+    public MeasurementService(MeasurementRepository repository, AnalysisService analysisService) {
         super(repository);
-        this.analysisRepository = analysisRepository;
         this.analysisService = analysisService;
     }
 
     public Measurement create(Measurement data) {
-        synchronized (DATA_LOCK) {
-            checkReference(analysisRepository, data.analysisId, "analysisId");
-            data.id = null;
-            data.time = LocalDateTime.now();
-            if (data.confirmed == null) {
-                data.confirmed = false;
-            }
-            Measurement saved = repository.save(data);
-            analysisService.recalculateAverage(saved.analysisId);
-            return saved;
-        }
+        analysisService.checkMeasurementEditable(data.analysisId);
+        validateNumber(data.value, "value");
+        requireState(!Boolean.TRUE.equals(data.confirmed), "Новое измерение требует подтверждения");
+        data.id = null;
+        data.confirmed = false;
+        data.time = LocalDateTime.now();
+        return repository.save(data);
     }
 
     public Measurement update(Long id, Measurement data) {
-        synchronized (DATA_LOCK) {
-            Measurement current = getById(id);
-            if (data.analysisId == null) {
-                data.analysisId = current.analysisId;
-            }
-            checkReference(analysisRepository, data.analysisId, "analysisId");
-
-            data.id = id;
-            data.time = current.time;
-            if (data.value == null) {
-                data.value = current.value;
-            }
-            if (data.confirmed == null) {
-                data.confirmed = current.confirmed;
-            }
-
-            Measurement saved = repository.save(data);
-            if (!saved.analysisId.equals(current.analysisId)) {
-                analysisService.recalculateAverage(current.analysisId);
-            }
-            analysisService.recalculateAverage(saved.analysisId);
-            return saved;
+        Measurement current = getById(id);
+        requireState(!current.confirmed, "Подтверждённое измерение нельзя менять");
+        requireState(!Boolean.TRUE.equals(data.confirmed), "Используйте операцию подтверждения");
+        analysisService.checkMeasurementEditable(current.analysisId);
+        if (data.analysisId != null) {
+            analysisService.checkMeasurementEditable(data.analysisId);
+            current.analysisId = data.analysisId;
         }
+        if (data.value != null) {
+            validateNumber(data.value, "value");
+            current.value = data.value;
+        }
+        return current;
     }
 
+    @Override
     public void delete(Long id) {
-        synchronized (DATA_LOCK) {
-            Measurement measurement = getById(id);
-            repository.deleteById(id);
-            analysisService.recalculateAverage(measurement.analysisId);
-        }
+        Measurement measurement = getById(id);
+        requireState(!measurement.confirmed, "Подтверждённое измерение нельзя удалить");
+        analysisService.checkMeasurementEditable(measurement.analysisId);
+        repository.delete(measurement);
+    }
+
+    public Measurement confirm(Long id) {
+        Measurement measurement = getById(id);
+        Analysis analysis = analysisService.getById(measurement.analysisId);
+        requireState(analysis.status == Analysis.Status.IN_PROGRESS, "Анализ должен быть в работе");
+        requireState(!measurement.confirmed, "Измерение уже подтверждено");
+
+        measurement.confirmed = true;
+        analysisService.recalculateAverage(analysis);
+        return measurement;
     }
 }

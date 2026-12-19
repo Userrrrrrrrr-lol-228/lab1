@@ -46,6 +46,11 @@ public class SampleController {
         return service.update(id, data);
     }
 
+    @PostMapping("/{id}/close")
+    public Sample close(@PathVariable Long id) {
+        return service.close(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {

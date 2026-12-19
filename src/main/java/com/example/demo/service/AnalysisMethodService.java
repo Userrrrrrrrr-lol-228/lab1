@@ -10,53 +10,56 @@ import org.springframework.stereotype.Service;
 public class AnalysisMethodService extends BaseService<AnalysisMethod> {
 
     private final AnalysisRepository analysisRepository;
-    private final AnalysisService analysisService;
 
-    public AnalysisMethodService(AnalysisMethodRepository repository,
-                                 AnalysisRepository analysisRepository,
-                                 AnalysisService analysisService) {
+    public AnalysisMethodService(AnalysisMethodRepository repository, AnalysisRepository analysisRepository) {
         super(repository);
         this.analysisRepository = analysisRepository;
-        this.analysisService = analysisService;
     }
 
     public AnalysisMethod create(AnalysisMethod data) {
-        synchronized (DATA_LOCK) {
-            data.id = null;
-            return repository.save(data);
-        }
+        validate(data);
+        data.id = null;
+        return repository.save(data);
     }
 
     public AnalysisMethod update(Long id, AnalysisMethod data) {
-        synchronized (DATA_LOCK) {
-            AnalysisMethod current = getById(id);
-            data.id = id;
-            if (data.name == null) {
-                data.name = current.name;
-            }
-            if (data.allowedMaterial == null) {
-                data.allowedMaterial = current.allowedMaterial;
-            }
-            if (data.minValue == null) {
-                data.minValue = current.minValue;
-            }
-            if (data.maxValue == null) {
-                data.maxValue = current.maxValue;
-            }
-            if (data.maxSpread == null) {
-                data.maxSpread = current.maxSpread;
-            }
-            return repository.save(data);
+        AnalysisMethod current = getById(id);
+        requireState(!analysisRepository.existsByMethodIdAndStatusNot(id, Analysis.Status.DRAFT),
+                "Методику можно менять, пока все её анализы в черновике");
+        if (data.name != null) {
+            current.name = data.name;
         }
+        if (data.allowedMaterial != null) {
+            current.allowedMaterial = data.allowedMaterial;
+        }
+        if (data.minValue != null) {
+            current.minValue = data.minValue;
+        }
+        if (data.maxValue != null) {
+            current.maxValue = data.maxValue;
+        }
+        if (data.maxSpread != null) {
+            current.maxSpread = data.maxSpread;
+        }
+        validate(current);
+        return current;
     }
 
+    @Override
     public void delete(Long id) {
-        synchronized (DATA_LOCK) {
-            getById(id);
-            for (Analysis analysis : analysisRepository.findByMethodId(id)) {
-                analysisService.delete(analysis.id);
-            }
-            repository.deleteById(id);
+        AnalysisMethod method = getById(id);
+        requireState(!analysisRepository.existsByMethodId(id), "Методика используется в анализах");
+        repository.delete(method);
+    }
+
+    private void validate(AnalysisMethod data) {
+        validateText(data.name, "name");
+        validateText(data.allowedMaterial, "allowedMaterial");
+        validateNumber(data.minValue, "minValue");
+        validateNumber(data.maxValue, "maxValue");
+        validateNumber(data.maxSpread, "maxSpread");
+        if (data.minValue > data.maxValue || data.maxSpread < 0) {
+            throw new IllegalArgumentException("minValue должно быть не больше maxValue, а maxSpread — не меньше нуля");
         }
     }
 }

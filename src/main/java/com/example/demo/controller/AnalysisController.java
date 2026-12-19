@@ -46,6 +46,21 @@ public class AnalysisController {
         return service.update(id, data);
     }
 
+    @PostMapping("/{id}/start")
+    public Analysis start(@PathVariable Long id) {
+        return service.start(id);
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Analysis cancel(@PathVariable Long id) {
+        return service.cancel(id);
+    }
+
+    @PostMapping("/{id}/finish")
+    public Analysis finish(@PathVariable Long id) {
+        return service.finish(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
